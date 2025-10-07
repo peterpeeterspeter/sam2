@@ -101,3 +101,4 @@ temp/
 *.local
 .env.development
 .env
+Added .env* to .gitignore
