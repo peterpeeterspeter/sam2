@@ -1,0 +1,21 @@
+{
+  "d645ad7c7a331dfa6c5824dcde45782aa08116e05cdd495d092e9f28b925eb0e": {
+    "hash": "d645ad7c7a331dfa6c5824dcde45782aa08116e05cdd495d092e9f28b925eb0e",
+    "created": "2025-09-25T10:14:07.665Z",
+    "lastUsed": "2025-09-25T12:12:21.643Z",
+    "originalSize": {
+      "width": 512,
+      "height": 512
+    },
+    "garmentType": "top",
+    "maskType": "hollow",
+    "qualityMetrics": {
+      "symmetry": 0.9,
+      "edgeRoughness": 2,
+      "confidenceScore": 0.85
+    },
+    "filePath": "/Users/Peter/ghost claude code/cache/static-masks/mask_d645ad7c7a331dfa.png",
+    "polygonCount": 4,
+    "fileSize": 3128
+  }
+}

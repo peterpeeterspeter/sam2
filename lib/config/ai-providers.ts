@@ -49,14 +49,38 @@ export class AIProviderManager {
    * Initialize available AI providers
    */
   private initializeProviders(): void {
-    // Primary: Claude Code (Anthropic)
+    // Primary: Google Gemini (for image analysis)
+    if (process.env.GEMINI_API_KEY) {
+      this.addProvider({
+        name: 'gemini-flash',
+        type: 'custom',
+        apiKey: process.env.GEMINI_API_KEY,
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
+        model: 'gemini-2.5-flash',
+        priority: 1,
+        enabled: true,
+        rateLimits: {
+          requestsPerMinute: 60,
+          tokensPerMinute: 150000,
+          dailyLimit: 2000000
+        },
+        features: {
+          textGeneration: true,
+          imageAnalysis: true,
+          structuredOutput: true,
+          longContext: true
+        }
+      });
+    }
+
+    // Secondary: Claude Code (Anthropic)
     if (process.env.ANTHROPIC_API_KEY) {
       this.addProvider({
         name: 'claude-code',
         type: 'anthropic',
         apiKey: process.env.ANTHROPIC_API_KEY,
         model: 'claude-3-sonnet-20240229',
-        priority: 1,
+        priority: 2,
         enabled: true,
         rateLimits: {
           requestsPerMinute: 50,
@@ -72,38 +96,41 @@ export class AIProviderManager {
       });
     }
 
-    // Secondary: Moonshot AI via OpenRouter
-    const openRouterKey = process.env.OPENROUTER_API_KEY || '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';
-    this.addProvider({
-      name: 'moonshot-kimi',
-      type: 'openrouter',
-      apiKey: openRouterKey,
-      baseUrl: 'https://openrouter.ai/api/v1',
-      model: 'moonshotai/kimi-k2-0905',
-      priority: 2,
-      enabled: true,
-      rateLimits: {
-        requestsPerMinute: 30,
-        tokensPerMinute: 50000,
-        dailyLimit: 500000
-      },
-      features: {
-        textGeneration: true,
-        imageAnalysis: true,
-        structuredOutput: true,
-        longContext: true
-      },
-      fallbackDelay: 1000
-    });
+    // Tertiary: Moonshot AI via OpenRouter - disabled until proper API key is configured
+    const openRouterKey = process.env.OPENROUTER_API_KEY;
+    if (openRouterKey) {
+      this.addProvider({
+        name: 'moonshot-kimi',
+        type: 'openrouter',
+        apiKey: openRouterKey,
+        baseUrl: 'https://openrouter.ai/api/v1',
+        model: 'moonshotai/kimi-k2-0905',
+        priority: 3,
+        enabled: true,
+        rateLimits: {
+          requestsPerMinute: 30,
+          tokensPerMinute: 50000,
+          dailyLimit: 500000
+        },
+        features: {
+          textGeneration: true,
+          imageAnalysis: true,
+          structuredOutput: true,
+          longContext: true
+        },
+        fallbackDelay: 1000
+      });
+    }
 
-    // Tertiary: Other OpenRouter models as backup
-    this.addProvider({
-      name: 'claude-haiku-or',
-      type: 'openrouter',
-      apiKey: openRouterKey,
+    // Quaternary: Other OpenRouter models as backup
+    if (openRouterKey) {
+      this.addProvider({
+        name: 'claude-haiku-or',
+        type: 'openrouter',
+        apiKey: openRouterKey,
       baseUrl: 'https://openrouter.ai/api/v1',
       model: 'anthropic/claude-3-haiku',
-      priority: 3,
+      priority: 4,
       enabled: true,
       rateLimits: {
         requestsPerMinute: 60,
@@ -118,6 +145,7 @@ export class AIProviderManager {
       },
       fallbackDelay: 2000
     });
+    }
 
     console.log(`[AIProviders] Initialized ${this.providers.size} AI providers`);
   }

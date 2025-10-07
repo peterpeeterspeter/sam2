@@ -115,7 +115,7 @@ export class GhostMannequinPipeline {
         segmentation: 45000,      // 45 seconds for advanced segmentation
         cropGeneration: 20000,    // 20 seconds for crop generation
         partAnalysis: 60000,      // 60 seconds for part-wise analysis
-        enrichment: 120000,       // 120 seconds for enrichment analysis (increased)
+        enrichment: 300000,       // 300 seconds for enrichment analysis (increased)
         maskRefinement: 30000,    // 30 seconds for mask refinement
         consolidation: 45000,     // 45 seconds for JSON consolidation
         rendering: 180000,        // 180 seconds (increased for ghost mannequin generation)

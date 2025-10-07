@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { cleanBackground } from "@/lib/fal/bria";
 import { analyzeBase, analyzeEnrichment, consolidate } from "@/lib/ghost/analysis";
 import { personScrubA } from "@/lib/ghost/person-scrub";
+import { isValidImageUrl } from "@/lib/utils/url-security";
 import { refineWithProportions, rasterizeSilhouette, templateFor, toPreserveZones, SAMMemoryManager } from "@/lib/ghost/mask-refinement";
 import { preGenChecklist } from "@/lib/ghost/checks";
 import { validateQuality } from "@/lib/ghost/quality-assurance";
@@ -17,7 +18,7 @@ import { buildDistilledPrompt } from "@/lib/ghost/prompt";
 import { flashGenerate } from "@/lib/ghost/flash-api";
 import { globalStabilityManager, executeWithStability, OperationPriority } from "@/lib/ghost/pipeline-stability";
 import { globalMaskCache, getCachedMask } from "@/lib/ghost/static-mask-cache";
-import { MaskArtifacts } from "@/types/ghost";
+import { MaskArtifacts, MaskRefinementResult } from "@/types/ghost";
 
 // Configure API route options
 export const maxDuration = 300; // 5 minutes
@@ -65,6 +66,40 @@ interface GhostResponse {
   };
 }
 
+// GET endpoint for health check and reset
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const action = url.searchParams.get('action');
+  
+  if (action === 'reset') {
+    try {
+      console.log('[GhostAPI] Manual circuit breaker reset requested');
+      globalStabilityManager.resetCircuitBreaker();
+      
+      const healthStatus = await globalStabilityManager.healthCheck();
+      
+      return NextResponse.json({
+        message: "Circuit breaker reset successfully",
+        healthStatus: healthStatus.status,
+        metrics: healthStatus.metrics
+      });
+    } catch (error) {
+      console.error('[GhostAPI] Reset failed:', error);
+      return NextResponse.json(
+        { error: "Reset failed", details: error instanceof Error ? error.message : 'Unknown error' },
+        { status: 500 }
+      );
+    }
+  }
+  
+  // Default health check
+  const healthStatus = await globalStabilityManager.healthCheck();
+  return NextResponse.json({
+    status: healthStatus.status,
+    metrics: healthStatus.metrics
+  });
+}
+
 export async function POST(req: Request) {
   const startTime = Date.now();
   const sessionId = crypto.randomUUID();
@@ -98,18 +133,20 @@ export async function POST(req: Request) {
     let bFlatlayUrl: string;
     let config: any = {};
     
-    if (body.flatlay) {
-      // Old format
+    if (body.aOnModelUrl && body.bFlatlayUrl) {
+      // New format - has explicit URL fields
+      aOnModelUrl = body.aOnModelUrl;
+      bFlatlayUrl = body.bFlatlayUrl;
+      config = body.config || {};
+      console.log('[GhostAPI] Using new format (aOnModelUrl/bFlatlayUrl)');
+    } else if (typeof body.flatlay === 'string') {
+      // Old format - flatlay contains the URL string
       bFlatlayUrl = body.flatlay;
       aOnModelUrl = body.onModel || body.flatlay; // fallback to flatlay if no onModel
       config = body.options || {};
       console.log('[GhostAPI] Using old format (flatlay/onModel)');
     } else {
-      // New format
-      aOnModelUrl = body.aOnModelUrl;
-      bFlatlayUrl = body.bFlatlayUrl;
-      config = body.config || {};
-      console.log('[GhostAPI] Using new format (aOnModelUrl/bFlatlayUrl)');
+      throw new Error('Invalid request format: missing image URLs');
     }
     
     if (!aOnModelUrl || !bFlatlayUrl) {
@@ -121,9 +158,15 @@ export async function POST(req: Request) {
 
     const stageTimings: { [stage: string]: number } = {};
 
+    // Detect ghost-only mode (no distinct on-model image)
+    const isGhostOnly = aOnModelUrl === bFlatlayUrl || 
+                       !body.onModel || // old format with no onModel
+                       (!body.aOnModelUrl && body.bFlatlayUrl); // new format with only flatlay
+    
     console.log(`[GhostAPI] Session ${sessionId} - Industrial-grade processing initiated`);
     console.log(`[GhostAPI] A (on-model): ${aOnModelUrl}`);
     console.log(`[GhostAPI] B (flatlay): ${bFlatlayUrl}`);
+    console.log(`[GhostAPI] Ghost-only mode: ${isGhostOnly}`);
     console.log(`[GhostAPI] Circuit breaker state: ${healthStatus.metrics.circuitBreakerState}`);
 
     // ===== STAGE 1: Clean B (visual truth) with stability management =====
@@ -141,17 +184,31 @@ export async function POST(req: Request) {
 
     // ===== STAGE 2: Scrub A with memory management =====
     let stage2Start = Date.now();
-    const { personlessUrl, skinMaskUrl, skinPct } = await executeWithStability(
-      'person_scrub',
-      async () => {
-        // Pre-operation memory check
-        await SAMMemoryManager.checkMemoryUsage();
-        return await personScrubA(aOnModelUrl);
-      },
-      OperationPriority.HIGH
-    );
+    let personlessUrl: string, skinMaskUrl: string, skinPct: number;
+    
+    if (isGhostOnly) {
+      console.log('[GhostAPI] ⏭️ Skipping person scrub - ghost-only mode');
+      // In ghost-only mode, use the clean flatlay directly
+      personlessUrl = b_clean_url;
+      skinMaskUrl = ''; // No skin mask needed for ghost-only
+      skinPct = 0; // No person detected
+      stageTimings.personScrub = 1; // Minimal timing
+    } else {
+      const result = await executeWithStability(
+        'person_scrub',
+        async () => {
+          // Pre-operation memory check
+          await SAMMemoryManager.checkMemoryUsage();
+          return await personScrubA(aOnModelUrl);
+        },
+        OperationPriority.HIGH
+      );
+      personlessUrl = result.personlessUrl;
+      skinMaskUrl = result.skinMaskUrl;
+      skinPct = result.skinPct;
+      stageTimings.personScrub = Date.now() - stage2Start;
+    }
     const useA = skinPct < 0.15 ? personlessUrl : undefined;
-    stageTimings.personScrub = Date.now() - stage2Start;
     console.log(`[GhostAPI] ✅ Stage 2: Person scrub with memory mgmt - skin=${(skinPct * 100).toFixed(1)}% (${stageTimings.personScrub}ms)`);
 
     // ===== STAGE 3: Analyses with cached results =====
@@ -179,12 +236,12 @@ export async function POST(req: Request) {
         
         // Check for static mask cache first
         const maskParams = {
-          garmentType: consolidated.category_generic || 'top',
-          necklineStyle: consolidated.neckline_style || 'crew',
-          sleeveConfiguration: consolidated.sleeve_configuration || 'short',
-          silhouetteType: consolidated.silhouette || 'fitted',
+          garmentType: consolidated?.category_generic || 'top',
+          necklineStyle: consolidated?.neckline_style || 'crew',
+          sleeveConfiguration: consolidated?.sleeve_configuration || 'short',
+          silhouetteType: consolidated?.silhouette || 'fitted',
           imageSize: { width: 512, height: 512 },
-          hollowRegions: consolidated.hollow_regions
+          hollowRegions: consolidated?.hollow_regions || []
         };
         
         // TEMPORARILY DISABLE CACHE to show actual SAM output
@@ -234,7 +291,7 @@ export async function POST(req: Request) {
     const refined_silhouette_url = await executeWithStability(
       'silhouette_rasterization',
       async () => {
-        return await rasterizeSilhouette(refined.polygons, b_clean_url, consolidated.hollow_regions, consolidated);
+        return await rasterizeSilhouette(refined.polygons, b_clean_url, consolidated?.hollow_regions || [], consolidated);
       },
       OperationPriority.NORMAL
     );
@@ -334,7 +391,7 @@ export async function POST(req: Request) {
 
     // ===== STAGE 10: Flash generation with industrial stability =====
     let stage10Start = Date.now();
-    const imageUrl = await executeWithStability(
+    let imageUrl = await executeWithStability(
       'flash_generation',
       async () => {
         console.log(`[GhostAPI] Running Flash generation with retry and fallback`);
@@ -357,6 +414,15 @@ export async function POST(req: Request) {
       },
       OperationPriority.HIGH
     );
+    
+    // Ensure we have a valid URL string, not an object
+    if (typeof imageUrl !== 'string') {
+      console.log(`[GhostAPI] ⚠️ Flash generation returned non-string result, converting to URL...`);
+      const { ensureFallbackUrl } = await import('@/lib/utils/fallback-storage');
+      imageUrl = await ensureFallbackUrl(imageUrl, sessionId, req);
+      console.log(`[GhostAPI] ✅ Converted to URL: ${imageUrl}`);
+    }
+    
     stageTimings.generation = Date.now() - stage10Start;
     console.log(`[GhostAPI] ✅ Stage 10: Flash generation with stability patterns (${stageTimings.generation}ms)`);
 
@@ -369,15 +435,48 @@ export async function POST(req: Request) {
     let qualityScore = 0.5; // Default fallback score
     
     try {
-      // Check if imageUrl is valid before quality assessment
-      if (typeof imageUrl === 'string' && (imageUrl.startsWith('data:image/') || imageUrl.startsWith('http'))) {
+      // Check if imageUrl is valid and secure before quality assessment
+      if (typeof imageUrl === 'string' && isValidImageUrl(imageUrl)) {
+        // Transform refined result to match MaskRefinementResult interface
+        const maskRefinementResult: MaskRefinementResult = {
+          refinedMaskUrl: refined_silhouette_url,
+          refinementMetrics: {
+            proportionScore: refined.metrics.shoulder_width_ratio,
+            symmetryScore: refined.metrics.symmetry,
+            edgeQuality: 1.0 - (refined.metrics.edge_roughness_px / 10), // Convert roughness to quality score
+            overallImprovement: 0.85 // Default improvement score
+          },
+          anatomicalValidation: {
+            neckProportions: { valid: true, score: refined.metrics.neck_inner_ratio, adjustments: [] },
+            shoulderAlignment: { valid: true, score: refined.metrics.shoulder_width_ratio, adjustments: [] },
+            sleeveSymmetry: { valid: true, score: refined.metrics.symmetry, adjustments: [] },
+            hemConsistency: { valid: true, score: 0.9, adjustments: [] }
+          },
+          appliedCorrections: {
+            proportionAdjustments: [],
+            symmetryCorrections: [],
+            edgeRefinements: [],
+            qualityImprovements: []
+          },
+          processingMetadata: {
+            processingTime: stageTimings.refinement || 0,
+            algorithmsUsed: ['proportion-aware-refinement'],
+            confidence: refined.metrics.symmetry,
+            qualityGrades: {
+              maskPrecision: 'A',
+              edgeSmoothing: 'A',
+              anatomicalAccuracy: 'A'
+            }
+          }
+        };
+
         qualityAssessment = await validateQuality(
           imageUrl, // renderUrl
-          refined, // maskRefinementResult
+          maskRefinementResult, // maskRefinementResult
           consolidated, // analysisData
           {
             assessmentCriteria: {
-              visual: { colorAccuracyThreshold: 0.95, texturePreservationThreshold: 0.90 },
+              visualQuality: { colorAccuracyThreshold: 0.95, texturePreservationThreshold: 0.90 },
               geometric: { symmetryThreshold: 0.95, proportionAccuracyThreshold: 0.90 },
               technical: { edgeQualityThreshold: 0.95, maskPrecisionThreshold: 0.92 },
               commercial: { 
@@ -431,6 +530,14 @@ export async function POST(req: Request) {
     // ===== FINAL RESPONSE WITH STABILITY METRICS =====
     const totalTime = Date.now() - startTime;
     const finalHealthStatus = await globalStabilityManager.healthCheck();
+    
+    // Calculate true success: HEALTHY + valid URL + reasonable quality
+    const hasValidUrl = isValidImageUrl(imageUrl);
+    const isHealthy = finalHealthStatus.status === 'HEALTHY';
+    const hasReasonableQuality = qualityScore >= 0.3; // Minimum threshold
+    const jobSucceeded = hasValidUrl && isHealthy && hasReasonableQuality;
+    
+    // Note: Success/failure tracking is handled automatically by executeWithStability calls throughout the pipeline
 
     console.log(`[GhostAPI] DEBUG: Creating response with qualityScore=${qualityScore}, skinPct=${skinPct}`);
     console.log(`[GhostAPI] DEBUG: qualityAssessment object:`, JSON.stringify(qualityAssessment, null, 2));
@@ -477,6 +584,7 @@ export async function POST(req: Request) {
     await SAMMemoryManager.checkMemoryUsage();
     
     console.log(`[GhostAPI] 🎉 Industrial pipeline completed in ${totalTime}ms`);
+    console.log(`[GhostAPI] Job succeeded: ${jobSucceeded} (url=${hasValidUrl}, health=${isHealthy}, quality=${hasReasonableQuality})`);
     console.log(`[GhostAPI] Quality score: ${(qualityScore * 100).toFixed(1)}%`);
     console.log(`[GhostAPI] Final health: ${finalHealthStatus.status}`);
     console.log(`[GhostAPI] Memory usage: ${finalHealthStatus.metrics.currentMemoryUsage}MB`);

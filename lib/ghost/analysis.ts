@@ -37,6 +37,20 @@ function parseGeminiAnalysis(analysisText: string): Partial<AnalysisJSON> {
     if (jsonMatch) {
       let jsonText = jsonMatch[0];
       
+      // Handle truncated JSON by trying to repair common issues
+      if (!jsonText.endsWith('}')) {
+        // Try to find the last complete field and close the JSON properly
+        const lastCompleteMatch = jsonText.match(/.*"[^"]+"\s*:\s*"[^"]*"/);
+        if (lastCompleteMatch) {
+          jsonText = lastCompleteMatch[0];
+          // Close any open arrays and the main object
+          if (jsonText.includes('[') && !jsonText.includes(']')) {
+            jsonText += ']';
+          }
+          jsonText += '}';
+        }
+      }
+      
       // Clean up common JSON formatting issues
       jsonText = jsonText
         .replace(/,\s*}/g, '}')  // Remove trailing commas
@@ -56,7 +70,38 @@ function parseGeminiAnalysis(analysisText: string): Partial<AnalysisJSON> {
     }
   } catch (error) {
     console.error('Failed to parse Gemini analysis:', error);
-    console.error('Raw analysis text:', analysisText.substring(0, 500) + '...');
+    console.error('Raw analysis text:', analysisText.substring(0, 800) + '...');
+    
+    // Try to extract at least the basic fields from the raw text
+    const basicAnalysis: Partial<AnalysisJSON> = {};
+    
+    // Valid enum values for type checking
+    const validGarmentCategories = ['shirt', 'dress', 'pants', 'jacket', 'accessory', 'top', 'bottom', 'outerwear'];
+    const validClosureTypes = ['button', 'zip', 'pullover', 'wrap', 'tie', 'snap', 'none'];
+    const validNecklineStyles = ['crew', 'v_neck', 'scoop', 'high_neck', 'off_shoulder', 'boat', 'square', 'halter'];
+
+    // Extract garment_category if visible and valid
+    const categoryMatch = analysisText.match(/"garment_category"\s*:\s*"([^"]+)"/);
+    if (categoryMatch && validGarmentCategories.includes(categoryMatch[1])) {
+      basicAnalysis.garment_category = categoryMatch[1] as any;
+    }
+    
+    // Extract closure_type if visible and valid
+    const closureMatch = analysisText.match(/"closure_type"\s*:\s*"([^"]+)"/);
+    if (closureMatch && validClosureTypes.includes(closureMatch[1])) {
+      basicAnalysis.closure_type = closureMatch[1] as any;
+    }
+    
+    // Extract neckline_style if visible and valid
+    const necklineMatch = analysisText.match(/"neckline_style"\s*:\s*"([^"]+)"/);
+    if (necklineMatch && validNecklineStyles.includes(necklineMatch[1])) {
+      basicAnalysis.neckline_style = necklineMatch[1] as any;
+    }
+    
+    if (Object.keys(basicAnalysis).length > 0) {
+      console.log('[Analysis] Extracted partial analysis from truncated response:', basicAnalysis);
+      return basicAnalysis;
+    }
   }
   
   // Return defaults if parsing fails
@@ -171,10 +216,15 @@ function getDefaultHollowRegions(category: string): any[] {
     ]
   };
   
-  return defaults[category] || defaults.top;
+  return (defaults as any)[category] || defaults.top;
 }
 
 export async function analyzeBase(imageUrl: string): Promise<AnalysisJSON> {
+  // Runtime type validation
+  if (typeof imageUrl !== 'string' || !imageUrl) {
+    throw new Error(`[Analysis] Invalid imageUrl: expected non-empty string, got ${typeof imageUrl}`);
+  }
+  
   console.log(`[Analysis] Starting base analysis with AI provider fallback for: ${imageUrl.substring(0, 100)}...`);
   
   try {
@@ -191,6 +241,9 @@ export async function analyzeBase(imageUrl: string): Promise<AnalysisJSON> {
           const analysis = await moonshotService.analyzeGarment(imageBase64, 'base');
           return formatBaseAnalysis(analysis, provider.name);
           
+        } else if (provider.type === 'custom' && provider.name === 'gemini-flash') {
+          // Use Gemini via AI Provider system
+          return await analyzeWithGeminiProvider(imageUrl, provider);
         } else {
           // Use Gemini as fallback (original implementation)
           return await analyzeWithGemini(imageUrl);
@@ -204,17 +257,88 @@ export async function analyzeBase(imageUrl: string): Promise<AnalysisJSON> {
 
   } catch (error) {
     console.error('[Analysis] All AI providers failed for base analysis:', error);
+    console.log('[Analysis] Attempting direct Gemini fallback...');
     
-    // Return fallback analysis
-    return getFallbackBaseAnalysis();
+    try {
+      // Try Gemini directly as fallback when no AI providers are available
+      const geminiResult = await analyzeWithGemini(imageUrl);
+      console.log('[Analysis] Gemini fallback succeeded');
+      return geminiResult;
+    } catch (geminiError) {
+      console.error('[Analysis] Gemini fallback also failed:', geminiError);
+      
+      // Return static fallback analysis as last resort
+      return getFallbackBaseAnalysis();
+    }
   }
+}
+
+/**
+ * Analyze with Gemini using AI Provider configuration
+ */
+async function analyzeWithGeminiProvider(imageUrl: string, provider: any): Promise<AnalysisJSON> {
+  const response = await fetch(`${provider.baseUrl}/${provider.model}:generateContent`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': provider.apiKey
+    },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          {
+            text: `Analyze this garment image and return structured JSON with: garment_category, closure_type, neckline_style, sleeve_configuration, labels_found, preserve_details, hollow_regions. 
+            
+            For hollow_regions, identify areas that should remain hollow for ghost mannequin effect:
+            - neckline: neck opening areas that should stay hollow
+            - sleeves: sleeve openings that should remain hollow  
+            - armholes: armhole openings for sleeveless garments
+            - front_opening: button/zip closures that create openings
+            - other: any other hollow areas
+            
+            Each hollow_region should specify:
+            - region_type: type of hollow area
+            - keep_hollow: true if area should remain hollow
+            - inner_visible: true if interior should be visible through opening
+            - inner_description: description of what's visible inside
+            - edge_sampling_notes: notes for edge processing
+            
+            Focus on identifying key structural elements and any labels/branding that must be preserved.`
+          },
+          {
+            inline_data: {
+              mime_type: "image/jpeg",
+              data: await imageToBase64(imageUrl)
+            }
+          }
+        ]
+      }],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 1000
+      }
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gemini API error: ${response.status}`);
+  }
+
+  const result = await response.json();
+  console.log('[Analysis] Gemini provider response:', JSON.stringify(result, null, 2));
+  const analysisText = result.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  
+  // Parse and structure the analysis
+  const parsedAnalysis = parseGeminiAnalysis(analysisText);
+  
+  return formatBaseAnalysis(parsedAnalysis, provider.name);
 }
 
 /**
  * Analyze with Gemini (original implementation as fallback)
  */
 async function analyzeWithGemini(imageUrl: string): Promise<AnalysisJSON> {
-  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent', {
+  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -283,8 +407,7 @@ function formatBaseAnalysis(analysis: any, providerName: string): AnalysisJSON {
       schema_version: '4.2',
       session_id: crypto.randomUUID(),
       processing_stage: 'base_analysis',
-      safety_pre_scrub_applied: true,
-      ai_provider: providerName
+      safety_pre_scrub_applied: true
     },
     garment_category: category,
     closure_type: analysis.closure_type || 'pullover',
@@ -306,8 +429,7 @@ function getFallbackBaseAnalysis(): AnalysisJSON {
       schema_version: '4.2',
       session_id: crypto.randomUUID(),
       processing_stage: 'base_analysis',
-      safety_pre_scrub_applied: true,
-      ai_provider: 'fallback'
+      safety_pre_scrub_applied: true
     },
     garment_category: 'top',
     closure_type: 'pullover',
@@ -339,7 +461,7 @@ export async function analyzeEnrichment(imageUrl: string): Promise<EnrichmentJSO
   try {
     // Real enrichment analysis using AI provider fallback
     const result = await executeWithAIFallback(
-      'enrichmentAnalysis',
+      'imageAnalysis',
       async (provider) => {
         console.log(`[Analysis] Using provider: ${provider.name} for enrichment analysis`);
         
@@ -351,6 +473,9 @@ export async function analyzeEnrichment(imageUrl: string): Promise<EnrichmentJSO
           const enrichment = await moonshotService.analyzeGarment(imageBase64, 'enrichment');
           return formatEnrichmentAnalysis(enrichment, provider.name);
           
+        } else if (provider.type === 'custom' && provider.name === 'gemini-flash') {
+          // Use Gemini via AI Provider system for enrichment
+          return await analyzeEnrichmentWithGeminiProvider(imageUrl, provider);
         } else {
           // Use Gemini for enrichment analysis
           return await analyzeEnrichmentWithGemini(imageUrl);
@@ -359,22 +484,83 @@ export async function analyzeEnrichment(imageUrl: string): Promise<EnrichmentJSO
       'quality' // Prioritize quality for enrichment analysis
     );
 
-    console.log(`[Analysis] Enrichment analysis completed with provider: ${result.meta.ai_provider}`);
+    console.log(`[Analysis] Enrichment analysis completed successfully`);
     return result;
 
   } catch (error) {
     console.error('[Analysis] All AI providers failed for enrichment analysis:', error);
+    console.log('[Analysis] Attempting direct Gemini fallback for enrichment...');
     
-    // Return conservative fallback enrichment
-    return getFallbackEnrichmentAnalysis();
+    try {
+      // Try Gemini directly as fallback when no AI providers are available
+      const geminiResult = await analyzeEnrichmentWithGemini(imageUrl);
+      console.log('[Analysis] Gemini enrichment fallback succeeded');
+      return geminiResult;
+    } catch (geminiError) {
+      console.error('[Analysis] Gemini enrichment fallback also failed:', geminiError);
+      
+      // Return conservative fallback enrichment as last resort
+      return getFallbackEnrichmentAnalysis();
+    }
   }
+}
+
+/**
+ * Analyze enrichment with Gemini using AI Provider configuration
+ */
+async function analyzeEnrichmentWithGeminiProvider(imageUrl: string, provider: any): Promise<EnrichmentJSON> {
+  const response = await fetch(`${provider.baseUrl}/${provider.model}:generateContent`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': provider.apiKey
+    },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          {
+            text: `Analyze this garment image for enrichment data. Return JSON with:
+            1. color_precision: primary_hex, color_temperature (warm/cool), saturation_level (low/moderate/high)
+            2. fabric_behavior: drape_quality (fluid/structured/rigid), surface_sheen (matte/satin/glossy), transparency_level (opaque/semi/sheer)
+            3. construction_precision: seam_visibility (hidden/subtle/prominent), edge_finishing (raw/serged/bound), stitching_contrast (true/false)
+            4. rendering_guidance: lighting_preference, shadow_behavior, color_fidelity_priority
+            5. confidence_breakdown: color_confidence, fabric_confidence, overall_confidence (0-1)
+            
+            Focus on precise color analysis, fabric texture assessment, and construction details.`
+          },
+          {
+            inline_data: {
+              mime_type: "image/jpeg",
+              data: await imageToBase64(imageUrl)
+            }
+          }
+        ]
+      }],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 1500
+      }
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gemini enrichment API error: ${response.status}`);
+  }
+
+  const result = await response.json();
+  const analysisText = result.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  
+  // Parse Gemini enrichment response
+  const parsedEnrichment = parseGeminiEnrichmentAnalysis(analysisText);
+  
+  return formatEnrichmentAnalysis(parsedEnrichment, provider.name);
 }
 
 /**
  * Analyze enrichment with Gemini (specialized for fabric/color analysis)
  */
 async function analyzeEnrichmentWithGemini(imageUrl: string): Promise<EnrichmentJSON> {
-  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent', {
+  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -519,8 +705,7 @@ function formatEnrichmentAnalysis(analysis: any, providerName: string): Enrichme
     meta: {
       schema_version: '4.3',
       session_id: crypto.randomUUID(),
-      base_analysis_ref: 'enrichment-' + Date.now(),
-      ai_provider: providerName
+      base_analysis_ref: 'enrichment-' + Date.now()
     },
     color_precision: analysis.color_precision || {
       primary_hex: analysis.primary_color || '#404040',
@@ -559,8 +744,7 @@ function getFallbackEnrichmentAnalysis(): EnrichmentJSON {
     meta: {
       schema_version: '4.3',
       session_id: crypto.randomUUID(),
-      base_analysis_ref: 'fallback-enrichment',
-      ai_provider: 'fallback'
+      base_analysis_ref: 'fallback-enrichment'
     },
     color_precision: {
       primary_hex: '#404040',

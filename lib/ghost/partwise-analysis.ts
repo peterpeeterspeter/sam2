@@ -270,7 +270,7 @@ export class PartWiseAnalysis {
       throw new GhostPipelineError(
         `Part-wise Analysis failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'PARTWISE_ANALYSIS_FAILED',
-        'partwise_analysis',
+        'part_analysis',
         error instanceof Error ? error : undefined
       );
     }

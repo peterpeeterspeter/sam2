@@ -1,0 +1,82 @@
+{
+  "batchSize": 10,
+  "totalBatchTime": 301625,
+  "successCount": 0,
+  "failCount": 10,
+  "successRate": 0,
+  "successfulRuns": [],
+  "failedRuns": [
+    {
+      "runNumber": 1,
+      "duration": 301623,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    },
+    {
+      "runNumber": 2,
+      "duration": 301513,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    },
+    {
+      "runNumber": 3,
+      "duration": 301509,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    },
+    {
+      "runNumber": 4,
+      "duration": 301504,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    },
+    {
+      "runNumber": 5,
+      "duration": 301500,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    },
+    {
+      "runNumber": 6,
+      "duration": 301496,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    },
+    {
+      "runNumber": 7,
+      "duration": 301494,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    },
+    {
+      "runNumber": 8,
+      "duration": 301491,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    },
+    {
+      "runNumber": 9,
+      "duration": 301489,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    },
+    {
+      "runNumber": 10,
+      "duration": 301489,
+      "success": false,
+      "error": "fetch failed",
+      "status": "failed"
+    }
+  ],
+  "statistics": null,
+  "timestamp": "2025-10-04T18:54:18.094Z"
+}

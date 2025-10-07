@@ -5,13 +5,18 @@
 import { removeBackground, configureFalClient } from "@/lib/ghost/fal";
 
 export async function cleanBackground(imageUrl: string): Promise<string> {
+  // Runtime type validation
+  if (typeof imageUrl !== 'string' || !imageUrl) {
+    throw new Error(`[Bria] Invalid imageUrl: expected non-empty string, got ${typeof imageUrl}`);
+  }
+  
   console.log(`[Bria] Starting real background removal for: ${imageUrl.startsWith('data:') ? 'base64 data URL' : imageUrl}`);
   
   try {
     // Configure FAL client if API key is available
-    const falApiKey = process.env.FAL_KEY;
+    const falApiKey = process.env.FAL_AI_API_KEY;
     if (!falApiKey) {
-      console.warn('[Bria] No FAL_KEY found in environment variables');
+      console.warn('[Bria] No FAL_AI_API_KEY found in environment variables');
       throw new Error('FAL.AI API key not configured');
     }
     

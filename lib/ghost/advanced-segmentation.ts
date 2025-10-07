@@ -195,7 +195,7 @@ export class AdvancedSegmentation {
       throw new GhostPipelineError(
         `Advanced Segmentation failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'ADVANCED_SEGMENTATION_FAILED',
-        'advanced_segmentation',
+        'segmentation',
         error instanceof Error ? error : undefined
       );
     }

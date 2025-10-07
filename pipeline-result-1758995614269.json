@@ -1,0 +1,195 @@
+{
+  "sessionId": "a2dfa6ce-5e99-43a7-bb9c-3a65e7ac371d",
+  "status": "completed",
+  "metrics": {
+    "processingTime": "80.86s",
+    "stageTimings": {
+      "backgroundRemoval": 8726,
+      "analysis": 7557,
+      "enrichment": 4796,
+      "consolidation": 1758995594310,
+      "rendering": 19905,
+      "qa": 0
+    }
+  },
+  "cleanedImageUrl": "https://v3b.fal.media/files/b/tiger/OzWQpDL4YM-DdOFN_CXDV.jpg",
+  "renderUrl": "https://v3b.fal.media/files/b/panda/QgLGhyhIZ8A3cWewkPoa-_ghost-mannequin.png",
+  "analysis": {
+    "type": "garment_analysis",
+    "meta": {
+      "schema_version": "4.1",
+      "session_id": "a2dfa6ce-5e99-43a7-bb9c-3a65e7ac371d"
+    },
+    "labels_found": [
+      {
+        "type": "other",
+        "location": "chest",
+        "bbox_norm": [
+          0.33,
+          0.28,
+          0.67,
+          0.4
+        ],
+        "text": "GOT\nTIME FOR\nROCK\nROLL",
+        "ocr_conf": 0.95,
+        "readable": true,
+        "preserve": true,
+        "visibility": "fully_visible"
+      },
+      {
+        "type": "other",
+        "location": "hem",
+        "bbox_norm": [
+          0.83,
+          0.87,
+          0.87,
+          0.93
+        ],
+        "text": "W",
+        "ocr_conf": 0.8,
+        "readable": true,
+        "preserve": true,
+        "visibility": "fully_visible"
+      }
+    ],
+    "preserve_details": [
+      {
+        "element": "yellow trim",
+        "priority": "critical",
+        "location": "neckline",
+        "region_bbox_norm": [
+          0.25,
+          0.25,
+          0.75,
+          0.45
+        ],
+        "notes": "Yellow trim around the neckline and armholes."
+      },
+      {
+        "element": "print",
+        "priority": "critical",
+        "location": "chest",
+        "region_bbox_norm": [
+          0.33,
+          0.28,
+          0.67,
+          0.4
+        ],
+        "notes": "Text and graphic print on the chest."
+      },
+      {
+        "element": "hem detail",
+        "priority": "important",
+        "location": "hem",
+        "region_bbox_norm": [
+          0.83,
+          0.87,
+          0.87,
+          0.93
+        ],
+        "notes": "Small detail on the hem."
+      }
+    ],
+    "hollow_regions": [
+      {
+        "region_type": "armholes",
+        "keep_hollow": true,
+        "inner_visible": true
+      },
+      {
+        "region_type": "neckline",
+        "keep_hollow": true,
+        "inner_visible": true
+      }
+    ],
+    "construction_details": [
+      {
+        "feature": "sleeveless tank top",
+        "silhouette_rule": "straight",
+        "critical_for_structure": true
+      }
+    ],
+    "image_b_priority": {
+      "edge_fidelity_required": true,
+      "color_authority": true
+    },
+    "special_handling": "Preserve all labels and details. Ensure accurate color representation."
+  },
+  "consolidation": {
+    "facts_v3": {
+      "category_generic": "tank top",
+      "silhouette": "straight",
+      "required_components": [],
+      "forbidden_components": [],
+      "palette": {
+        "dominant_hex": "#000000",
+        "accent_hex": "#FFDA00",
+        "trim_hex": "#FFDA00",
+        "pattern_hexes": [],
+        "region_hints": {}
+      },
+      "material": "unspecified_material",
+      "weave_knit": "unknown",
+      "drape_stiffness": 0.4,
+      "transparency": "opaque",
+      "surface_sheen": "matte",
+      "pattern": "unknown",
+      "print_scale": "unknown",
+      "edge_finish": "unknown",
+      "view": "front",
+      "framing_margin_pct": 6,
+      "shadow_style": "soft",
+      "qa_targets": {
+        "deltaE_max": 3,
+        "edge_halo_max_pct": 1,
+        "symmetry_tolerance_pct": 3,
+        "min_resolution_px": 2000
+      },
+      "safety": {
+        "must_not": []
+      },
+      "label_visibility": "required",
+      "structural_asymmetry": {
+        "expected": false,
+        "regions": []
+      },
+      "continuity_rules": {},
+      "labels_found": [],
+      "preserve_details": [],
+      "hollow_regions": [],
+      "construction_details": []
+    },
+    "control_block": {
+      "category_generic": "tank top",
+      "silhouette": "straight",
+      "required_components": [],
+      "forbidden_components": [],
+      "palette": {
+        "dominant_hex": "#000000",
+        "accent_hex": "#FFDA00",
+        "trim_hex": "#FFDA00",
+        "pattern_hexes": [],
+        "region_hints": {}
+      },
+      "material": "unspecified_material",
+      "drape_stiffness": 0.4,
+      "edge_finish": "unknown",
+      "view": "front",
+      "framing_margin_pct": 6,
+      "shadow_style": "soft",
+      "safety": {
+        "must_not": []
+      },
+      "label_visibility": "required",
+      "continuity_rules": {},
+      "structural_asymmetry": {
+        "expected": false,
+        "regions": []
+      },
+      "weave_knit": "unknown",
+      "transparency": "opaque",
+      "surface_sheen": "matte"
+    },
+    "conflicts_resolved": 0
+  }
+}

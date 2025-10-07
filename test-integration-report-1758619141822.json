@@ -1,0 +1,123 @@
+{
+  "timestamp": "2025-09-23T09:19:01.821Z",
+  "testSuite": "Complete End-to-End Integration Test",
+  "pipelineVersion": "2.1",
+  "totalTime": "2.13s",
+  "summary": {
+    "testsPassed": 6,
+    "testsFailed": 0,
+    "successRate": "100.0%",
+    "overallStatus": "PASSED"
+  },
+  "details": {
+    "environment": "Validated and configured",
+    "components": {
+      "passed": 7,
+      "total": 7,
+      "percentage": 100
+    },
+    "pipeline": {
+      "startTime": 1758619139696,
+      "stages": {
+        "Background Removal": {
+          "duration": 201,
+          "success": true,
+          "timestamp": "2025-09-23T09:18:59.898Z"
+        },
+        "Person Scrub": {
+          "duration": 301,
+          "success": true,
+          "timestamp": "2025-09-23T09:19:00.202Z"
+        },
+        "Analysis": {
+          "duration": 151,
+          "success": true,
+          "timestamp": "2025-09-23T09:19:00.354Z"
+        },
+        "Segmentation": {
+          "duration": 502,
+          "success": true,
+          "timestamp": "2025-09-23T09:19:00.856Z"
+        },
+        "Mask Refinement": {
+          "duration": 253,
+          "success": true,
+          "timestamp": "2025-09-23T09:19:01.109Z"
+        },
+        "Quality Gates": {
+          "duration": 52,
+          "success": true,
+          "timestamp": "2025-09-23T09:19:01.161Z"
+        },
+        "Prompt Building": {
+          "duration": 30,
+          "success": true,
+          "timestamp": "2025-09-23T09:19:01.192Z"
+        },
+        "Reference Prep": {
+          "duration": 41,
+          "success": true,
+          "timestamp": "2025-09-23T09:19:01.234Z"
+        },
+        "Generation": {
+          "duration": 501,
+          "success": true,
+          "timestamp": "2025-09-23T09:19:01.736Z"
+        },
+        "Final Validation": {
+          "duration": 81,
+          "success": true,
+          "timestamp": "2025-09-23T09:19:01.817Z"
+        }
+      },
+      "success": true,
+      "totalDuration": 2113,
+      "response": {
+        "sessionId": "test-1758619141817",
+        "imageUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVQIHWNgAAIAAAUAAY27m/MAAAAASUVORK5CYII=",
+        "processingTime": 2113,
+        "metrics": {
+          "skinPct": 0.12,
+          "qualityScore": 0.87,
+          "stageTimings": {
+            "backgroundremoval": 201,
+            "personscrub": 301,
+            "analysis": 151,
+            "segmentation": 502,
+            "maskrefinement": 253,
+            "qualitygates": 52,
+            "promptbuilding": 30,
+            "referenceprep": 41,
+            "generation": 501,
+            "finalvalidation": 81
+          }
+        }
+      },
+      "qualityScore": 0.87,
+      "skinPct": 0.12
+    },
+    "quality": {
+      "testsPassed": 3,
+      "totalTests": 3,
+      "percentage": 100,
+      "algorithms": {
+        "deltaE": true,
+        "edgeAnalysis": true,
+        "qualityFramework": true
+      }
+    },
+    "performance": {
+      "testsPassed": 3,
+      "totalTests": 3,
+      "percentage": 100,
+      "estimatedThroughput": "2-5 images/minute",
+      "memoryOptimization": true,
+      "scalabilityReady": true
+    },
+    "errorHandling": "Tested and validated"
+  },
+  "errors": [],
+  "recommendations": [
+    "Configure real API keys for full integration testing"
+  ]
+}

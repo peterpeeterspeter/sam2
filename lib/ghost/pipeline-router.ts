@@ -246,7 +246,7 @@ export class PipelineRouter {
 
     // Estimate performance
     const expectedPerformance = {
-      estimatedTime: selectedRoute === 'flash' ? 60000 : 120000, // Flash faster
+      estimatedTime: selectedRoute === 'flash' ? 60000 : 300000, // Flash faster
       successProbability: selectedRoute === 'flash' ? 0.85 : 0.95, // ComfyUI more reliable
       qualityScore: selectedRoute === 'flash' ? 0.90 : 0.88 // Flash slightly higher quality
     };

@@ -112,7 +112,7 @@ const DEFAULT_COMFYUI_CONFIG: ComfyUIConfig = {
   fallbackTriggers: {
     confidenceThreshold: 0.7, // below 70% confidence
     qualityThreshold: 0.75, // below 75% quality
-    timeoutThreshold: 120000, // 2 minutes
+    timeoutThreshold: 300000, // 5 minutes
     errorPatterns: [
       'SEGMENTATION_FAILED',
       'MASK_REFINEMENT_FAILED',

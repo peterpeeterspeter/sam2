@@ -27,10 +27,21 @@ export interface ColorAnalysis {
 }
 
 export interface EdgeAnalysisResult {
-  edgePixels: Array<{ x: number; y: number; strength: number }>;
+  edgePixels: Array<{ x: number; y: number; strength: number; orientation?: number }>;
   averageRoughness: number; // 0-1 scale
   edgeIntensity: number; // 0-1 scale
   smoothnessScore: number; // 0-1 scale (higher = smoother)
+  edgeContinuity?: number; // 0-1 scale (higher = more continuous edges)
+  orientationMetrics?: {
+    dominantOrientation: number; // degrees 0-360
+    orientationVariance: number; // 0-1 scale
+    directionality: number; // 0-1 scale (higher = more directional)
+  };
+  morphologyMetrics?: {
+    structuralComplexity: number; // 0-1 scale
+    featureDensity: number; // features per unit area
+    edgeCoherence: number; // 0-1 scale
+  };
 }
 
 export interface MorphologicalKernel {
@@ -107,7 +118,7 @@ export class RealImageProcessor {
       throw new GhostPipelineError(
         `Image loading failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'IMAGE_LOAD_FAILED',
-        'image_processing',
+        'analysis',
         error instanceof Error ? error : undefined
       );
     }
@@ -146,7 +157,26 @@ export class RealImageProcessor {
       throw new GhostPipelineError(
         `Image conversion failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'IMAGE_CONVERSION_FAILED',
-        'image_processing',
+        'analysis',
+        error instanceof Error ? error : undefined
+      );
+    }
+  }
+
+  /**
+   * Create Canvas instance
+   */
+  async createCanvas(width: number, height: number): Promise<Canvas> {
+    try {
+      console.log(`[ImageProcessor] Creating canvas: ${width}x${height}`);
+      const canvas = createCanvas(width, height);
+      return canvas;
+    } catch (error) {
+      console.error('[ImageProcessor] ❌ Failed to create canvas:', error);
+      throw new GhostPipelineError(
+        `Canvas creation failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        'CANVAS_CREATION_FAILED',
+        'analysis',
         error instanceof Error ? error : undefined
       );
     }
@@ -340,66 +370,198 @@ export class RealImageProcessor {
   }
 
   /**
-   * Real edge analysis with Sobel operator
+   * Enhanced edge analysis with advanced computer vision algorithms
    */
   async analyzeEdges(imageData: RealImageData): Promise<EdgeAnalysisResult> {
     try {
-      console.log('[ImageProcessor] Analyzing edges with Sobel operator...');
+      console.log('[ImageProcessor] Analyzing edges with advanced CV algorithms...');
       
       const { width, height, data } = imageData;
-      const edgePixels: Array<{ x: number; y: number; strength: number }> = [];
       
-      // Sobel kernels
-      const sobelX = [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]];
-      const sobelY = [[-1, -2, -1], [0, 0, 0], [1, 2, 1]];
+      // Convert to grayscale for better edge detection
+      const grayscale = this.convertToGrayscale(imageData);
       
-      let totalEdgeStrength = 0;
-      let edgePixelCount = 0;
+      // Apply Gaussian blur to reduce noise (σ = 1.0)
+      const blurred = this.applyGaussianBlur(grayscale, 1.0);
       
-      for (let y = 1; y < height - 1; y++) {
-        for (let x = 1; x < width - 1; x++) {
-          let gx = 0, gy = 0;
-          
-          // Apply Sobel kernels
-          for (let ky = -1; ky <= 1; ky++) {
-            for (let kx = -1; kx <= 1; kx++) {
-              const pixelIdx = ((y + ky) * width + (x + kx)) * 4;
-              const gray = (data[pixelIdx] + data[pixelIdx + 1] + data[pixelIdx + 2]) / 3;
-              
-              gx += gray * sobelX[ky + 1][kx + 1];
-              gy += gray * sobelY[ky + 1][kx + 1];
-            }
-          }
-          
-          const edgeStrength = Math.sqrt(gx * gx + gy * gy) / 255;
-          
-          if (edgeStrength > 0.1) { // Edge threshold
-            edgePixels.push({ x, y, strength: edgeStrength });
-            totalEdgeStrength += edgeStrength;
-            edgePixelCount++;
-          }
-        }
-      }
+      // Multi-scale edge detection for robustness
+      const sobelResult = this.applySobelOperator(blurred, width, height);
+      const cannyResult = this.applyCannyEdgeDetector(blurred, width, height, 50, 150);
+      const laplacianResult = this.applyLaplacianOperator(blurred, width, height);
       
-      const averageRoughness = edgePixelCount > 0 ? totalEdgeStrength / edgePixelCount : 0;
-      const edgeIntensity = edgePixelCount / (width * height);
+      // Combine edge detection results with weighted fusion
+      const combinedEdges = this.combineEdgeDetections(sobelResult, cannyResult, laplacianResult);
+      
+      // Extract edge pixels with orientation information
+      const edgePixels = this.extractEdgePixelsWithOrientation(combinedEdges, width, height);
+      
+      // Calculate basic edge metrics
+      const totalEdgeStrength = edgePixels.reduce((sum, edge) => sum + edge.strength, 0);
+      const averageRoughness = edgePixels.length > 0 ? totalEdgeStrength / edgePixels.length : 0;
+      const edgeIntensity = edgePixels.length / (width * height);
       const smoothnessScore = Math.max(0, 1 - averageRoughness);
       
-      console.log(`[ImageProcessor] ✅ Edge analysis completed: ${edgePixels.length} edge pixels`);
+      // Advanced edge analysis metrics
+      const edgeContinuity = this.calculateEdgeContinuity(edgePixels, width, height);
+      const orientationMetrics = this.analyzeEdgeOrientations(edgePixels);
+      const morphologyMetrics = this.analyzeMorphology(combinedEdges, width, height);
+      
+      console.log(`[ImageProcessor] ✅ Enhanced edge analysis completed:`);
+      console.log(`[ImageProcessor]   Edge pixels: ${edgePixels.length}`);
       console.log(`[ImageProcessor]   Average roughness: ${averageRoughness.toFixed(3)}`);
       console.log(`[ImageProcessor]   Edge intensity: ${edgeIntensity.toFixed(3)}`);
       console.log(`[ImageProcessor]   Smoothness score: ${smoothnessScore.toFixed(3)}`);
+      console.log(`[ImageProcessor]   Edge continuity: ${edgeContinuity.toFixed(3)}`);
+      console.log(`[ImageProcessor]   Dominant orientation: ${orientationMetrics.dominantOrientation.toFixed(1)}°`);
+      console.log(`[ImageProcessor]   Structural complexity: ${morphologyMetrics.structuralComplexity.toFixed(3)}`);
       
       return {
         edgePixels,
         averageRoughness,
         edgeIntensity,
-        smoothnessScore
+        smoothnessScore,
+        edgeContinuity,
+        orientationMetrics,
+        morphologyMetrics
       };
 
     } catch (error) {
-      console.error('[ImageProcessor] ❌ Edge analysis failed:', error);
+      console.error('[ImageProcessor] ❌ Enhanced edge analysis failed:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Analyze bilateral symmetry of an image
+   */
+  async analyzeSymmetry(
+    imageData: RealImageData | ImageData,
+    options: {
+      axis: 'vertical' | 'horizontal';
+      tolerance: number;
+    }
+  ): Promise<{ score: number; centerLine?: number; asymmetryRegions?: Array<{ x: number; y: number; size: number }> }> {
+    try {
+      console.log(`[ImageProcessor] Analyzing ${options.axis} symmetry with tolerance ${options.tolerance}...`);
+      
+      const realImageData = this.ensureRealImageData(imageData);
+      const { width, height, data } = realImageData;
+      
+      let score = 0;
+      let asymmetryRegions: Array<{ x: number; y: number; size: number }> = [];
+      let centerLine: number;
+      
+      if (options.axis === 'vertical') {
+        centerLine = Math.floor(width / 2);
+        let totalComparisons = 0;
+        let matchingPixels = 0;
+        
+        // Compare left and right halves
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < centerLine; x++) {
+            const leftIdx = (y * width + x) * 4;
+            const rightIdx = (y * width + (width - 1 - x)) * 4;
+            
+            if (leftIdx < data.length && rightIdx < data.length) {
+              const leftR = data[leftIdx];
+              const leftG = data[leftIdx + 1];
+              const leftB = data[leftIdx + 2];
+              const leftA = data[leftIdx + 3];
+              
+              const rightR = data[rightIdx];
+              const rightG = data[rightIdx + 1];
+              const rightB = data[rightIdx + 2];
+              const rightA = data[rightIdx + 3];
+              
+              // Calculate color difference
+              const colorDiff = Math.sqrt(
+                Math.pow(leftR - rightR, 2) +
+                Math.pow(leftG - rightG, 2) +
+                Math.pow(leftB - rightB, 2)
+              ) / 441.67; // Normalize to 0-1 (sqrt(255²*3))
+              
+              const alphaDiff = Math.abs(leftA - rightA) / 255;
+              const totalDiff = (colorDiff + alphaDiff) / 2;
+              
+              totalComparisons++;
+              
+              if (totalDiff <= options.tolerance) {
+                matchingPixels++;
+              } else if (totalDiff > options.tolerance * 2) {
+                // Mark significant asymmetry regions
+                asymmetryRegions.push({ x, y, size: Math.floor(totalDiff * 10) });
+              }
+            }
+          }
+        }
+        
+        score = totalComparisons > 0 ? matchingPixels / totalComparisons : 0;
+        
+      } else { // horizontal
+        centerLine = Math.floor(height / 2);
+        let totalComparisons = 0;
+        let matchingPixels = 0;
+        
+        // Compare top and bottom halves
+        for (let y = 0; y < centerLine; y++) {
+          for (let x = 0; x < width; x++) {
+            const topIdx = (y * width + x) * 4;
+            const bottomIdx = ((height - 1 - y) * width + x) * 4;
+            
+            if (topIdx < data.length && bottomIdx < data.length) {
+              const topR = data[topIdx];
+              const topG = data[topIdx + 1];
+              const topB = data[topIdx + 2];
+              const topA = data[topIdx + 3];
+              
+              const bottomR = data[bottomIdx];
+              const bottomG = data[bottomIdx + 1];
+              const bottomB = data[bottomIdx + 2];
+              const bottomA = data[bottomIdx + 3];
+              
+              // Calculate color difference
+              const colorDiff = Math.sqrt(
+                Math.pow(topR - bottomR, 2) +
+                Math.pow(topG - bottomG, 2) +
+                Math.pow(topB - bottomB, 2)
+              ) / 441.67; // Normalize to 0-1
+              
+              const alphaDiff = Math.abs(topA - bottomA) / 255;
+              const totalDiff = (colorDiff + alphaDiff) / 2;
+              
+              totalComparisons++;
+              
+              if (totalDiff <= options.tolerance) {
+                matchingPixels++;
+              } else if (totalDiff > options.tolerance * 2) {
+                asymmetryRegions.push({ x, y, size: Math.floor(totalDiff * 10) });
+              }
+            }
+          }
+        }
+        
+        score = totalComparisons > 0 ? matchingPixels / totalComparisons : 0;
+      }
+      
+      console.log(`[ImageProcessor] ✅ Symmetry analysis completed:`);
+      console.log(`[ImageProcessor]   ${options.axis} symmetry score: ${(score * 100).toFixed(1)}%`);
+      console.log(`[ImageProcessor]   Center line: ${centerLine}px`);
+      console.log(`[ImageProcessor]   Asymmetry regions: ${asymmetryRegions.length}`);
+      
+      return {
+        score,
+        centerLine,
+        asymmetryRegions: asymmetryRegions.slice(0, 10) // Limit to top 10 asymmetry regions
+      };
+      
+    } catch (error) {
+      console.error('[ImageProcessor] ❌ Symmetry analysis failed:', error);
+      throw new GhostPipelineError(
+        `Symmetry analysis failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        'SYMMETRY_ANALYSIS_FAILED',
+        'analysis',
+        error instanceof Error ? error : undefined
+      );
     }
   }
 
@@ -541,7 +703,7 @@ export class RealImageProcessor {
       throw new GhostPipelineError(
         `Image cropping failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'IMAGE_CROP_FAILED',
-        'image_processing',
+        'analysis',
         error instanceof Error ? error : undefined
       );
     }
@@ -709,33 +871,89 @@ export class RealImageProcessor {
   }
 
   private calculateDeltaE(color1: [number, number, number], color2: [number, number, number]): number {
-    // Simplified ΔE calculation (Euclidean distance in RGB space)
-    // For production, would implement proper Lab color space ΔE calculation
-    const [r1, g1, b1] = color1;
-    const [r2, g2, b2] = color2;
+    // Convert RGB to CIE LAB color space for accurate ΔE calculation
+    const lab1 = this.rgbToLab(color1[0], color1[1], color1[2]);
+    const lab2 = this.rgbToLab(color2[0], color2[1], color2[2]);
     
-    return Math.sqrt(
-      Math.pow(r2 - r1, 2) +
-      Math.pow(g2 - g1, 2) +
-      Math.pow(b2 - b1, 2)
-    ) / Math.sqrt(3 * 255 * 255) * 100; // Normalize to 0-100 scale
+    // Calculate ΔE*ab (CIE76 formula) - industry standard for color difference
+    const deltaL = lab2.l - lab1.l;
+    const deltaA = lab2.a - lab1.a;
+    const deltaB = lab2.b - lab1.b;
+    
+    const deltaE = Math.sqrt(
+      deltaL * deltaL + 
+      deltaA * deltaA + 
+      deltaB * deltaB
+    );
+    
+    console.log(`[ImageProcessor] ΔE calculation: L*a*b* (${lab1.l.toFixed(1)}, ${lab1.a.toFixed(1)}, ${lab1.b.toFixed(1)}) → (${lab2.l.toFixed(1)}, ${lab2.a.toFixed(1)}, ${lab2.b.toFixed(1)}) = ${deltaE.toFixed(2)}`);
+    
+    return deltaE;
+  }
+
+  /**
+   * Convert RGB to CIE LAB color space for accurate color analysis
+   */
+  private rgbToLab(r: number, g: number, b: number): { l: number; a: number; b: number } {
+    // Step 1: RGB to XYZ conversion
+    let rLinear = r / 255.0;
+    let gLinear = g / 255.0;
+    let bLinear = b / 255.0;
+
+    // Apply gamma correction (sRGB to linear RGB)
+    rLinear = rLinear > 0.04045 ? Math.pow((rLinear + 0.055) / 1.055, 2.4) : rLinear / 12.92;
+    gLinear = gLinear > 0.04045 ? Math.pow((gLinear + 0.055) / 1.055, 2.4) : gLinear / 12.92;
+    bLinear = bLinear > 0.04045 ? Math.pow((bLinear + 0.055) / 1.055, 2.4) : bLinear / 12.92;
+
+    // Convert to XYZ using sRGB matrix
+    const x = rLinear * 0.4124564 + gLinear * 0.3575761 + bLinear * 0.1804375;
+    const y = rLinear * 0.2126729 + gLinear * 0.7151522 + bLinear * 0.0721750;
+    const z = rLinear * 0.0193339 + gLinear * 0.1191920 + bLinear * 0.9503041;
+
+    // Step 2: XYZ to LAB conversion
+    // Normalize by D65 illuminant
+    const xn = 0.95047; // D65 white point
+    const yn = 1.00000;
+    const zn = 1.08883;
+
+    const fx = this.labFunction(x / xn);
+    const fy = this.labFunction(y / yn);
+    const fz = this.labFunction(z / zn);
+
+    const L = 116 * fy - 16;
+    const A = 500 * (fx - fy);
+    const B = 200 * (fy - fz);
+
+    return { l: L, a: A, b: B };
+  }
+
+  /**
+   * CIE LAB f(t) function for color space conversion
+   */
+  private labFunction(t: number): number {
+    const delta = 6.0 / 29.0;
+    return t > delta * delta * delta 
+      ? Math.pow(t, 1.0 / 3.0) 
+      : t / (3 * delta * delta) + 4.0 / 29.0;
   }
 
   private calculateContrast(imageData: RealImageData): number {
     const { data } = imageData;
-    const brightnesses: number[] = [];
+    let max = 0;
+    let min = 255;
+    let hasPixels = false;
     
+    // Calculate min/max in a single loop without creating large arrays
     for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 128) {
+      if (data[i + 3] > 128) { // Only consider opaque pixels
         const brightness = (data[i] + data[i + 1] + data[i + 2]) / 3;
-        brightnesses.push(brightness);
+        max = Math.max(max, brightness);
+        min = Math.min(min, brightness);
+        hasPixels = true;
       }
     }
     
-    if (brightnesses.length === 0) return 0;
-    
-    const max = Math.max(...brightnesses);
-    const min = Math.min(...brightnesses);
+    if (!hasPixels) return 0;
     
     return (max - min) / 255; // Normalized contrast
   }
@@ -777,7 +995,7 @@ export class RealImageProcessor {
       throw new GhostPipelineError(
         `Morphological erosion failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'MORPHOLOGICAL_EROSION_FAILED',
-        'image_processing',
+        'analysis',
         error instanceof Error ? error : undefined
       );
     }
@@ -918,7 +1136,7 @@ export class RealImageProcessor {
       throw new GhostPipelineError(
         `Hole filling failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'HOLE_FILLING_FAILED',
-        'image_processing',
+        'analysis',
         error instanceof Error ? error : undefined
       );
     }
@@ -1017,7 +1235,7 @@ export class RealImageProcessor {
       throw new GhostPipelineError(
         `Failed to crop image: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'CROP_IMAGE_FAILED',
-        'image_processing',
+        'analysis',
         error instanceof Error ? error : undefined
       );
     }
@@ -1040,7 +1258,7 @@ export class RealImageProcessor {
       throw new GhostPipelineError(
         `Failed to save as data URL: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'SAVE_DATA_URL_FAILED',
-        'image_processing',
+        'analysis',
         error instanceof Error ? error : undefined
       );
     }
@@ -1062,6 +1280,432 @@ export class RealImageProcessor {
       channels: 4, // RGBA
       colorSpace: imageData.colorSpace || 'srgb'
     };
+  }
+
+  // ===================================================================
+  // Advanced Computer Vision Helper Methods for Enhanced Edge Analysis
+  // ===================================================================
+
+  /**
+   * Convert RGBA image to grayscale for edge detection
+   */
+  private convertToGrayscale(imageData: RealImageData): Float32Array {
+    const { data } = imageData;
+    const grayscale = new Float32Array(data.length / 4);
+    
+    for (let i = 0; i < data.length; i += 4) {
+      // Use luminance weights for better conversion
+      const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      grayscale[i / 4] = gray;
+    }
+    
+    return grayscale;
+  }
+
+  /**
+   * Apply Gaussian blur for noise reduction (σ = sigma)
+   */
+  private applyGaussianBlur(grayscale: Float32Array, sigma: number): Float32Array {
+    // Simple approximation using box blur - sufficient for edge detection
+    const result = new Float32Array(grayscale.length);
+    const kernelSize = Math.ceil(sigma * 6); // 6-sigma rule
+    const halfKernel = Math.floor(kernelSize / 2);
+    
+    for (let i = 0; i < grayscale.length; i++) {
+      let sum = 0;
+      let weight = 0;
+      
+      for (let j = -halfKernel; j <= halfKernel; j++) {
+        const index = Math.max(0, Math.min(grayscale.length - 1, i + j));
+        sum += grayscale[index];
+        weight++;
+      }
+      
+      result[i] = sum / weight;
+    }
+    
+    return result;
+  }
+
+  /**
+   * Apply Sobel operator for edge detection
+   */
+  private applySobelOperator(grayscale: Float32Array, width: number, height: number): Float32Array {
+    const result = new Float32Array(width * height);
+    const sobelX = [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]];
+    const sobelY = [[-1, -2, -1], [0, 0, 0], [1, 2, 1]];
+    
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = 1; x < width - 1; x++) {
+        let gx = 0, gy = 0;
+        
+        for (let ky = -1; ky <= 1; ky++) {
+          for (let kx = -1; kx <= 1; kx++) {
+            const pixelIdx = (y + ky) * width + (x + kx);
+            const gray = grayscale[pixelIdx];
+            
+            gx += gray * sobelX[ky + 1][kx + 1];
+            gy += gray * sobelY[ky + 1][kx + 1];
+          }
+        }
+        
+        const magnitude = Math.sqrt(gx * gx + gy * gy) / 255;
+        result[y * width + x] = magnitude;
+      }
+    }
+    
+    return result;
+  }
+
+  /**
+   * Apply Canny edge detector (simplified implementation)
+   */
+  private applyCannyEdgeDetector(
+    grayscale: Float32Array, 
+    width: number, 
+    height: number, 
+    lowThreshold: number = 50, 
+    highThreshold: number = 150
+  ): Float32Array {
+    // Simplified Canny: Sobel + double thresholding + hysteresis
+    const sobel = this.applySobelOperator(grayscale, width, height);
+    const result = new Float32Array(width * height);
+    
+    // Normalize thresholds
+    const low = lowThreshold / 255;
+    const high = highThreshold / 255;
+    
+    // Double thresholding
+    for (let i = 0; i < sobel.length; i++) {
+      if (sobel[i] >= high) {
+        result[i] = 1.0; // Strong edge
+      } else if (sobel[i] >= low) {
+        result[i] = 0.5; // Weak edge
+      } else {
+        result[i] = 0.0; // No edge
+      }
+    }
+    
+    // Simple hysteresis: connect weak edges to strong edges
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = 1; x < width - 1; x++) {
+        const index = y * width + x;
+        
+        if (result[index] === 0.5) { // Weak edge
+          let hasStrongNeighbor = false;
+          
+          // Check 8-connected neighbors
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              
+              const neighborIndex = (y + dy) * width + (x + dx);
+              if (result[neighborIndex] === 1.0) {
+                hasStrongNeighbor = true;
+                break;
+              }
+            }
+            if (hasStrongNeighbor) break;
+          }
+          
+          result[index] = hasStrongNeighbor ? 1.0 : 0.0;
+        }
+      }
+    }
+    
+    return result;
+  }
+
+  /**
+   * Apply Laplacian operator for edge detection
+   */
+  private applyLaplacianOperator(grayscale: Float32Array, width: number, height: number): Float32Array {
+    const result = new Float32Array(width * height);
+    // Laplacian kernel (8-connected)
+    const laplacian = [
+      [0, -1, 0],
+      [-1, 4, -1],
+      [0, -1, 0]
+    ];
+    
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = 1; x < width - 1; x++) {
+        let sum = 0;
+        
+        for (let ky = -1; ky <= 1; ky++) {
+          for (let kx = -1; kx <= 1; kx++) {
+            const pixelIdx = (y + ky) * width + (x + kx);
+            sum += grayscale[pixelIdx] * laplacian[ky + 1][kx + 1];
+          }
+        }
+        
+        result[y * width + x] = Math.abs(sum) / 255;
+      }
+    }
+    
+    return result;
+  }
+
+  /**
+   * Combine multiple edge detection results with weighted fusion
+   */
+  private combineEdgeDetections(
+    sobel: Float32Array, 
+    canny: Float32Array, 
+    laplacian: Float32Array
+  ): Float32Array {
+    const result = new Float32Array(sobel.length);
+    
+    // Weighted combination: Sobel (0.4) + Canny (0.4) + Laplacian (0.2)
+    for (let i = 0; i < sobel.length; i++) {
+      result[i] = 0.4 * sobel[i] + 0.4 * canny[i] + 0.2 * laplacian[i];
+    }
+    
+    return result;
+  }
+
+  /**
+   * Extract edge pixels with orientation information
+   */
+  private extractEdgePixelsWithOrientation(
+    edges: Float32Array, 
+    width: number, 
+    height: number
+  ): Array<{ x: number; y: number; strength: number; orientation: number }> {
+    const edgePixels: Array<{ x: number; y: number; strength: number; orientation: number }> = [];
+    const threshold = 0.1;
+    
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = 1; x < width - 1; x++) {
+        const index = y * width + x;
+        const strength = edges[index];
+        
+        if (strength > threshold) {
+          // Calculate gradient orientation using neighboring pixels
+          const gx = edges[index + 1] - edges[index - 1];
+          const gy = edges[index + width] - edges[index - width];
+          const orientation = Math.atan2(gy, gx) * (180 / Math.PI);
+          
+          edgePixels.push({
+            x,
+            y,
+            strength,
+            orientation: orientation < 0 ? orientation + 360 : orientation
+          });
+        }
+      }
+    }
+    
+    return edgePixels;
+  }
+
+  /**
+   * Calculate edge continuity metric
+   */
+  private calculateEdgeContinuity(
+    edgePixels: Array<{ x: number; y: number; strength: number; orientation?: number }>, 
+    width: number, 
+    height: number
+  ): number {
+    if (edgePixels.length === 0) return 0;
+    
+    let continuousEdges = 0;
+    const neighborDistance = 2; // Check within 2 pixels
+    
+    for (const edge of edgePixels) {
+      // Count how many other edge pixels are nearby
+      let neighbors = 0;
+      
+      for (const other of edgePixels) {
+        if (edge === other) continue;
+        
+        const dx = edge.x - other.x;
+        const dy = edge.y - other.y;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        
+        if (distance <= neighborDistance) {
+          neighbors++;
+        }
+      }
+      
+      if (neighbors >= 2) { // Edge is part of a continuous structure
+        continuousEdges++;
+      }
+    }
+    
+    return continuousEdges / edgePixels.length;
+  }
+
+  /**
+   * Analyze edge orientations for directionality metrics
+   */
+  private analyzeEdgeOrientations(
+    edgePixels: Array<{ x: number; y: number; strength: number; orientation?: number }>
+  ): { dominantOrientation: number; orientationVariance: number; directionality: number } {
+    if (edgePixels.length === 0) {
+      return { dominantOrientation: 0, orientationVariance: 1, directionality: 0 };
+    }
+    
+    const orientations = edgePixels
+      .filter(edge => edge.orientation !== undefined)
+      .map(edge => edge.orientation!);
+    
+    if (orientations.length === 0) {
+      return { dominantOrientation: 0, orientationVariance: 1, directionality: 0 };
+    }
+    
+    // Calculate circular mean for orientation
+    let sinSum = 0, cosSum = 0;
+    for (const angle of orientations) {
+      const radians = (angle * Math.PI) / 180;
+      sinSum += Math.sin(radians);
+      cosSum += Math.cos(radians);
+    }
+    
+    const dominantOrientation = (Math.atan2(sinSum, cosSum) * 180) / Math.PI;
+    const normalizedDominant = dominantOrientation < 0 ? dominantOrientation + 360 : dominantOrientation;
+    
+    // Calculate circular variance
+    const r = Math.sqrt(sinSum * sinSum + cosSum * cosSum) / orientations.length;
+    const orientationVariance = 1 - r;
+    
+    // Directionality: how much edges align in preferred directions
+    const directionality = Math.max(0, 1 - orientationVariance);
+    
+    return {
+      dominantOrientation: normalizedDominant,
+      orientationVariance,
+      directionality
+    };
+  }
+
+  /**
+   * Analyze morphological characteristics of edges
+   */
+  private analyzeMorphology(
+    edges: Float32Array, 
+    width: number, 
+    height: number
+  ): { structuralComplexity: number; featureDensity: number; edgeCoherence: number } {
+    // Structural complexity: based on edge density and distribution
+    const totalPixels = width * height;
+    const edgeCount = edges.filter(pixel => pixel > 0.1).length;
+    const edgeDensity = edgeCount / totalPixels;
+    
+    // Feature density: number of distinct edge features per unit area
+    const featureDensity = this.calculateFeatureDensity(edges, width, height);
+    
+    // Edge coherence: how well edges form coherent structures
+    const edgeCoherence = this.calculateEdgeCoherence(edges, width, height);
+    
+    // Structural complexity combines multiple factors
+    const structuralComplexity = Math.min(1, edgeDensity * 2 + featureDensity * 0.5 + (1 - edgeCoherence) * 0.3);
+    
+    return {
+      structuralComplexity,
+      featureDensity,
+      edgeCoherence
+    };
+  }
+
+  /**
+   * Calculate feature density using connected component analysis
+   */
+  private calculateFeatureDensity(edges: Float32Array, width: number, height: number): number {
+    const visited = new Array(edges.length).fill(false);
+    let featureCount = 0;
+    
+    for (let i = 0; i < edges.length; i++) {
+      if (edges[i] > 0.1 && !visited[i]) {
+        // Found a new connected component (feature)
+        this.markConnectedComponent(edges, visited, i, width, height);
+        featureCount++;
+      }
+    }
+    
+    const totalArea = width * height;
+    return featureCount / (totalArea / 10000); // Features per 100x100 area
+  }
+
+  /**
+   * Mark all pixels in a connected component
+   */
+  private markConnectedComponent(
+    edges: Float32Array, 
+    visited: boolean[], 
+    startIndex: number, 
+    width: number, 
+    height: number
+  ): void {
+    const stack = [startIndex];
+    
+    while (stack.length > 0) {
+      const index = stack.pop()!;
+      
+      if (visited[index] || edges[index] <= 0.1) continue;
+      
+      visited[index] = true;
+      
+      const x = index % width;
+      const y = Math.floor(index / width);
+      
+      // Check 8-connected neighbors
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          
+          const nx = x + dx;
+          const ny = y + dy;
+          
+          if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+            const neighborIndex = ny * width + nx;
+            if (!visited[neighborIndex] && edges[neighborIndex] > 0.1) {
+              stack.push(neighborIndex);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Calculate edge coherence (how well edges form coherent structures)
+   */
+  private calculateEdgeCoherence(edges: Float32Array, width: number, height: number): number {
+    let coherentEdges = 0;
+    let totalEdges = 0;
+    
+    for (let y = 1; y < height - 1; y++) {
+      for (let x = 1; x < width - 1; x++) {
+        const index = y * width + x;
+        
+        if (edges[index] > 0.1) {
+          totalEdges++;
+          
+          // Check if this edge is part of a coherent structure
+          let neighborEdges = 0;
+          
+          // Check 8-connected neighbors
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              
+              const neighborIndex = (y + dy) * width + (x + dx);
+              if (edges[neighborIndex] > 0.1) {
+                neighborEdges++;
+              }
+            }
+          }
+          
+          // Edge is coherent if it has at least 2 neighboring edges
+          if (neighborEdges >= 2) {
+            coherentEdges++;
+          }
+        }
+      }
+    }
+    
+    return totalEdges > 0 ? coherentEdges / totalEdges : 0;
   }
 }
 

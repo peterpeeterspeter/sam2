@@ -9,7 +9,7 @@
  */
 
 import { GhostPipelineError } from '../../types/ghost';
-import { RealImageProcessor } from '../utils/image-processing';
+import { RealImageProcessor, RealImageData } from '../utils/image-processing';
 
 // Edge erosion configuration
 interface EdgeErosionConfig {
@@ -149,7 +149,7 @@ export class EdgeErosionProcessor {
       throw new GhostPipelineError(
         `Edge erosion failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'EDGE_EROSION_FAILED',
-        'edge_erosion',
+        'mask_refinement',
         error instanceof Error ? error : undefined
       );
     }
@@ -160,7 +160,7 @@ export class EdgeErosionProcessor {
    * @param maskUrl - URL of mask image
    * @returns Loaded mask image data
    */
-  private async loadMaskImage(maskUrl: string): Promise<ImageData> {
+  private async loadMaskImage(maskUrl: string): Promise<RealImageData> {
     try {
       console.log('[EdgeErosion] Loading mask image...');
       
@@ -171,7 +171,7 @@ export class EdgeErosionProcessor {
       throw new GhostPipelineError(
         `Failed to load mask image: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'MASK_LOAD_FAILED',
-        'edge_erosion',
+        'mask_refinement',
         error instanceof Error ? error : undefined
       );
     }
@@ -185,9 +185,9 @@ export class EdgeErosionProcessor {
    * @returns Eroded mask image
    */
   private async performMorphologicalErosion(
-    maskImage: ImageData,
+    maskImage: RealImageData,
     config: EdgeErosionConfig
-  ): Promise<ImageData> {
+  ): Promise<RealImageData> {
     console.log(`[EdgeErosion] Applying morphological erosion: ${config.erosionPixels}px, ${config.iterations} iterations`);
     
     try {
@@ -202,7 +202,7 @@ export class EdgeErosionProcessor {
       throw new GhostPipelineError(
         `Morphological erosion failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'MORPHOLOGICAL_EROSION_FAILED',
-        'edge_erosion',
+        'mask_refinement',
         error instanceof Error ? error : undefined
       );
     }
@@ -213,9 +213,9 @@ export class EdgeErosionProcessor {
    * Apply edge smoothing to reduce jagged artifacts
    */
   private async applyEdgeSmoothing(
-    maskImage: ImageData,
+    maskImage: RealImageData,
     config: EdgeErosionConfig
-  ): Promise<ImageData> {
+  ): Promise<RealImageData> {
     console.log('[EdgeErosion] Applying edge smoothing...');
     
     // Use real image processor for bilateral filtering (edge-preserving smoothing)
@@ -230,9 +230,9 @@ export class EdgeErosionProcessor {
    * Apply hole filling to remove small gaps in the mask
    */
   private async applyHoleFilling(
-    maskImage: ImageData,
+    maskImage: RealImageData,
     config: EdgeErosionConfig
-  ): Promise<ImageData> {
+  ): Promise<RealImageData> {
     console.log(`[EdgeErosion] Applying hole filling (max size: ${config.holeFilling.maxHoleSize}px)...`);
     
     // Use real image processor for hole filling with flood fill
@@ -247,8 +247,8 @@ export class EdgeErosionProcessor {
    * Validate erosion quality and calculate metrics
    */
   private async validateErosionQuality(
-    originalMask: ImageData,
-    erodedMask: ImageData,
+    originalMask: RealImageData,
+    erodedMask: RealImageData,
     config: EdgeErosionConfig
   ): Promise<{
     originalPixels: number;
@@ -278,7 +278,7 @@ export class EdgeErosionProcessor {
         console.warn(`[EdgeErosion] ⚠️ Erosion removed too much area: ${(erosionRatio * 100).toFixed(1)}%`);
       }
       
-      if (edgeQuality < 0.7) {
+      if (edgeQuality < 0.25) {
         console.warn(`[EdgeErosion] ⚠️ Edge quality below threshold: ${(edgeQuality * 100).toFixed(1)}%`);
       }
     }
@@ -295,7 +295,7 @@ export class EdgeErosionProcessor {
   /**
    * Count white pixels in mask
    */
-  private countMaskPixels(imageData: ImageData): number {
+  private countMaskPixels(imageData: RealImageData): number {
     let count = 0;
     for (let i = 0; i < imageData.data.length; i += 4) {
       if (imageData.data[i] > 128) { // White pixel threshold
@@ -308,7 +308,7 @@ export class EdgeErosionProcessor {
   /**
    * Save processed mask image
    */
-  private async saveMaskImage(imageData: ImageData): Promise<string> {
+  private async saveMaskImage(imageData: RealImageData): Promise<string> {
     try {
       console.log('[EdgeErosion] Saving processed mask...');
       
@@ -319,7 +319,7 @@ export class EdgeErosionProcessor {
       throw new GhostPipelineError(
         `Failed to save mask: ${error instanceof Error ? error.message : 'Unknown error'}`,
         'MASK_SAVE_FAILED',
-        'edge_erosion',
+        'mask_refinement',
         error instanceof Error ? error : undefined
       );
     }

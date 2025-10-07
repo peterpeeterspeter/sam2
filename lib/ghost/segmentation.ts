@@ -219,7 +219,7 @@ export class AdvancedSegmentation {
 
     try {
       const { createReplicateService } = await import('../services/replicate');
-      const replicateService = createReplicateService(process.env.REPLICATE_API_TOKEN);
+      const replicateService = createReplicateService(process.env.GROUNDED_SAM_API_KEY);
       
       const imageUrl = typeof image === 'string' ? image : image.url;
       

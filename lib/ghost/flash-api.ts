@@ -301,18 +301,26 @@ export class FlashAPIIntegration {
     const startTime = Date.now();
     
     try {
+      // Debug API key
+      const apiKey = process.env.GEMINI_API_KEY;
+      console.log(`[FlashAPI] Using API key: ${apiKey?.substring(0, 10)}...${apiKey?.substring(-4)} (length: ${apiKey?.length})`);
+      
+      if (!apiKey) {
+        throw new Error('GEMINI_API_KEY environment variable is not set');
+      }
+      
       // Use Gemini 2.5 Flash Image Preview for image generation
       const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-goog-api-key': process.env.GEMINI_API_KEY!
+          'x-goog-api-key': apiKey
         },
         body: JSON.stringify({
           contents: [{
             parts: [
               {
-                text: flashRequest.prompt
+                text: `Transform the garment shown in the provided reference images into a professional ghost mannequin style. ${flashRequest.prompt}`
               },
               // Add reference images as inline data (limit to 2 for compatibility)
               ...flashRequest.images.slice(0, 2).map((img: any) => {

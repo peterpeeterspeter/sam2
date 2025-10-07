@@ -132,8 +132,8 @@ const DEFAULT_CONFIG: GhostPipelineConfig = {
       model: 'moonshotai/kimi-k2-0905',
       enabled: true
     },
-    replicateKey: process.env.REPLICATE_API_TOKEN || 'your_replicate_api_token_here',
-    falAiKey: process.env.FAL_KEY || 'your_fal_ai_key_here'
+    replicateKey: process.env.GROUNDED_SAM_API_KEY || 'your_replicate_api_token_here',
+    falAiKey: process.env.FAL_AI_API_KEY || 'your_fal_ai_key_here'
   },
 
   cv: {
@@ -154,27 +154,20 @@ const DEFAULT_CONFIG: GhostPipelineConfig = {
       }
     },
     edgeErosion: {
-      erosion: {
-        kernelSize: 3,
-        iterations: 2,
-        strength: 1.0
-      },
-      dilation: {
-        kernelSize: 3,
-        iterations: 1,
-        strength: 0.8
-      },
-      smoothing: {
-        enabled: true,
-        gaussianKernel: 5,
-        sigma: 1.2
-      },
+      erosionPixels: 3,
+      iterations: 2,
+      kernelShape: 'circular',
+      preserveTopology: true,
+      smoothingEnabled: true,
       holeFilling: {
         enabled: true,
-        minHoleSize: 10,
         maxHoleSize: 1000,
-        connectivity: 8,
-        fillColor: 255
+        connectivity: 8
+      },
+      qualityValidation: {
+        enabled: true,
+        minMaskArea: 0.1,
+        maxHoleSize: 500
       }
     },
     maskRefinement: {

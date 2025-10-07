@@ -20,7 +20,7 @@ interface PersonScrubResult {
   };
 }
 
-interface PersonScrubConfig {
+export interface PersonScrubConfig {
   edgeErosion: {
     minErosion: number; // 2px minimum
     maxErosion: number; // 3px maximum
@@ -142,7 +142,7 @@ async function detectPersonSkinRegions(
     console.log('[PersonScrub] Starting real person/skin detection with Grounding DINO...');
     
     // Create Replicate service with API token
-    const replicateService = createReplicateService(process.env.REPLICATE_API_TOKEN || 'your_replicate_token_here');
+    const replicateService = createReplicateService(process.env.GROUNDED_SAM_API_KEY || 'your_replicate_token_here');
     
     // Use real Grounding DINO for person detection
     const detectionResult = await replicateService.detectPersonRegions(imageUrl);
@@ -204,7 +204,7 @@ async function generateSkinMask(
     console.log('[PersonScrub] Generating real skin mask with SAM v2...');
     
     // Create Replicate service
-    const replicateService = createReplicateService(process.env.REPLICATE_API_TOKEN || 'your_replicate_token_here');
+    const replicateService = createReplicateService(process.env.GROUNDED_SAM_API_KEY || 'your_replicate_token_here');
     
     // Use real SAM v2 for mask generation
     const maskResult = await replicateService.generateSegmentationMasks(originalImageUrl);

@@ -1,0 +1,283 @@
+{
+  "sessionId": "9c8dda8d-90bf-4fd2-a6d7-bb74a643e46b",
+  "status": "completed",
+  "metrics": {
+    "processingTime": "61.18s",
+    "stageTimings": {
+      "backgroundRemoval": 8115,
+      "analysis": 6877,
+      "enrichment": 4989,
+      "consolidation": 1758996021180,
+      "rendering": 18870,
+      "qa": 0
+    }
+  },
+  "cleanedImageUrl": "https://v3b.fal.media/files/b/lion/D0QuwWIobyJK4ixNs2LBA.jpg",
+  "renderUrl": "https://v3b.fal.media/files/b/kangaroo/R6XE6V5cpx_v8nAPFaEOj_ghost-mannequin.png",
+  "analysis": {
+    "type": "garment_analysis",
+    "meta": {
+      "schema_version": "4.1",
+      "session_id": "9c8dda8d-90bf-4fd2-a6d7-bb74a643e46b"
+    },
+    "labels_found": [
+      {
+        "type": "other",
+        "location": "chest",
+        "bbox_norm": [
+          0.29,
+          0.29,
+          0.71,
+          0.39
+        ],
+        "text": "GOT\nTIME FOR\nROCK\nROLL",
+        "ocr_conf": 0.95,
+        "readable": true,
+        "preserve": true,
+        "visibility": "fully_visible"
+      },
+      {
+        "type": "other",
+        "location": "hem",
+        "bbox_norm": [
+          0.88,
+          0.88,
+          0.92,
+          0.93
+        ],
+        "text": "W",
+        "ocr_conf": 0.9,
+        "readable": true,
+        "preserve": true,
+        "visibility": "fully_visible"
+      }
+    ],
+    "preserve_details": [
+      {
+        "element": "yellow trim on neckline and armholes",
+        "priority": "critical",
+        "location": "neckline and armholes",
+        "region_bbox_norm": [
+          0.2,
+          0.28,
+          0.8,
+          0.4
+        ],
+        "notes": "The yellow trim is a key design element."
+      },
+      {
+        "element": "print on chest",
+        "priority": "critical",
+        "location": "chest",
+        "region_bbox_norm": [
+          0.29,
+          0.29,
+          0.71,
+          0.39
+        ],
+        "notes": "The print is a key design element."
+      },
+      {
+        "element": "side split hem",
+        "priority": "important",
+        "location": "hem",
+        "region_bbox_norm": [
+          0.88,
+          0.88,
+          0.92,
+          0.93
+        ],
+        "notes": "Side split hem detail."
+      }
+    ],
+    "hollow_regions": [
+      {
+        "region_type": "armholes",
+        "keep_hollow": true,
+        "inner_visible": true,
+        "inner_description": "The armholes are open."
+      },
+      {
+        "region_type": "neckline",
+        "keep_hollow": true,
+        "inner_visible": true,
+        "inner_description": "The neckline is open."
+      }
+    ],
+    "construction_details": [
+      {
+        "feature": "sleeveless tank top",
+        "silhouette_rule": "straight",
+        "critical_for_structure": true
+      },
+      {
+        "feature": "round neckline",
+        "silhouette_rule": "follows the natural curve",
+        "critical_for_structure": true
+      }
+    ],
+    "image_b_priority": {
+      "edge_fidelity_required": true,
+      "color_authority": true
+    },
+    "special_handling": "Preserve all labels and details. Ensure accurate color representation."
+  },
+  "consolidation": {
+    "facts_v3": {
+      "category_generic": "Tank Top",
+      "silhouette": "Straight",
+      "required_components": [],
+      "forbidden_components": [],
+      "palette": {
+        "dominant_hex": "#000000",
+        "accent_hex": "#FFDA00",
+        "trim_hex": "#FFDA00",
+        "pattern_hexes": [],
+        "region_hints": {}
+      },
+      "material": "unspecified_material",
+      "weave_knit": "unknown",
+      "drape_stiffness": 0.4,
+      "transparency": "opaque",
+      "surface_sheen": "matte",
+      "pattern": "unknown",
+      "print_scale": "unknown",
+      "edge_finish": "unknown",
+      "view": "front",
+      "framing_margin_pct": 6,
+      "shadow_style": "soft",
+      "qa_targets": {
+        "deltaE_max": 3,
+        "edge_halo_max_pct": 1,
+        "symmetry_tolerance_pct": 3,
+        "min_resolution_px": 2000
+      },
+      "safety": {
+        "must_not": []
+      },
+      "label_visibility": "required",
+      "structural_asymmetry": {
+        "expected": false,
+        "regions": []
+      },
+      "continuity_rules": {},
+      "labels_found": [
+        {
+          "type": "other",
+          "location": "chest",
+          "bbox_norm": [
+            0.29,
+            0.29,
+            0.71,
+            0.39
+          ],
+          "text": "GOT\nTIME FOR\nROCK\nROLL",
+          "ocr_conf": 0.95,
+          "readable": true,
+          "preserve": true,
+          "visibility": "fully_visible"
+        },
+        {
+          "type": "other",
+          "location": "hem",
+          "bbox_norm": [
+            0.88,
+            0.88,
+            0.92,
+            0.93
+          ],
+          "text": "W",
+          "ocr_conf": 0.9,
+          "readable": true,
+          "preserve": true,
+          "visibility": "fully_visible"
+        }
+      ],
+      "preserve_details": [
+        {
+          "element": "yellow trim on neckline and armholes",
+          "priority": "critical",
+          "location": "neckline and armholes",
+          "region_bbox_norm": [
+            0.2,
+            0.28,
+            0.8,
+            0.4
+          ],
+          "notes": "The yellow trim is a key design element."
+        },
+        {
+          "element": "print on chest",
+          "priority": "critical",
+          "location": "chest",
+          "region_bbox_norm": [
+            0.29,
+            0.29,
+            0.71,
+            0.39
+          ],
+          "notes": "The print is a key design element."
+        },
+        {
+          "element": "side split hem",
+          "priority": "important",
+          "location": "hem",
+          "region_bbox_norm": [
+            0.88,
+            0.88,
+            0.92,
+            0.93
+          ],
+          "notes": "Side split hem detail."
+        }
+      ],
+      "hollow_regions": [
+        {
+          "region_type": "armholes",
+          "keep_hollow": true,
+          "inner_visible": true,
+          "inner_description": "The armholes are open."
+        },
+        {
+          "region_type": "neckline",
+          "keep_hollow": true,
+          "inner_visible": true,
+          "inner_description": "The neckline is open."
+        }
+      ],
+      "construction_details": []
+    },
+    "control_block": {
+      "category_generic": "Tank Top",
+      "silhouette": "Straight",
+      "required_components": [],
+      "forbidden_components": [],
+      "palette": {
+        "dominant_hex": "#000000",
+        "accent_hex": "#FFDA00",
+        "trim_hex": "#FFDA00",
+        "pattern_hexes": [],
+        "region_hints": {}
+      },
+      "material": "unspecified_material",
+      "drape_stiffness": 0.4,
+      "edge_finish": "unknown",
+      "view": "front",
+      "framing_margin_pct": 6,
+      "shadow_style": "soft",
+      "safety": {
+        "must_not": []
+      },
+      "label_visibility": "required",
+      "continuity_rules": {},
+      "structural_asymmetry": {
+        "expected": false,
+        "regions": []
+      },
+      "weave_knit": "unknown",
+      "transparency": "opaque",
+      "surface_sheen": "matte"
+    },
+    "conflicts_resolved": 0
+  }
+}
